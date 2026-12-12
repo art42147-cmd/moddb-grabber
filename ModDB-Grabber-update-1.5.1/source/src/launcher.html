@@ -1,0 +1,202 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme:dark; --bg:#242629; --bar:#2f3236; --view:#1b1d1f; --line:#45494f; --ink:#e8e9ea; --dim:#9a9fa6; --sel:#3b6ea8; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font:13px "Segoe UI",sans-serif; user-select:none; }
+  button, input[type=text] { font:inherit; color:inherit; border:1px solid var(--line); border-radius:3px; padding:6px 12px; background:var(--bar); }
+  button:hover:enabled { background:#3c4046; }
+  button.main { background:#2f7d57; border-color:#3f9b6e; font-weight:600; } button.main:hover:enabled { background:#3a9368; }
+  button:disabled { opacity:.4; }
+  :focus-visible { outline:2px solid #7fb2ea; outline-offset:1px; }
+  header, footer { display:flex; gap:6px; align-items:center; background:var(--bar); padding:6px 8px; }
+  header { border-bottom:1px solid var(--line); } header input { width:200px; background:var(--view)!important; }
+  footer { border-top:1px solid var(--line); color:var(--dim); justify-content:space-between; }
+  main { flex:1; display:flex; min-height:0; }
+  #grid { flex:1; overflow:auto; background:var(--view); padding:12px; display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; }
+  .tile { width:104px; height:112px; display:flex; flex-direction:column; align-items:center; gap:6px; background:none; border-color:transparent; padding:8px 4px; }
+  .tile[aria-pressed=true], .tile[aria-pressed=true]:hover { background:var(--sel); }
+  .tile span, aside .icon + h2 { overflow-wrap:anywhere; text-align:center; }
+  .tile span { line-height:1.25; max-height:2.5em; overflow:hidden; }
+  .icon { width:56px; height:56px; flex:none; border-radius:10px; display:grid; place-items:center; font-size:24px; font-weight:700; color:#fff; }
+  aside { width:210px; border-left:1px solid var(--line); padding:14px 10px; display:flex; flex-direction:column; gap:6px; overflow:auto; }
+  aside .icon { align-self:center; width:72px; height:72px; font-size:30px; }
+  aside h2 { font-size:15px; margin:4px 0 8px; }
+  aside button { text-align:left; }
+  aside p { color:var(--dim); overflow-wrap:anywhere; margin:8px 0; user-select:text; }
+  dialog, #cfgDlg { width:480px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:18px; }
+  dialog::backdrop { background:#0009; }
+  dialog h2 { margin:0 0 14px; font-size:16px; }
+  label { display:block; margin-bottom:10px; }
+  dialog input[type=text] { display:block; width:100%; margin-top:4px; background:var(--view); }
+  .row { display:flex; gap:6px; align-items:end; } .row label { flex:1; } .row button { margin-bottom:10px; }
+  .end { display:flex; justify-content:flex-end; gap:6px; margin-top:8px; }
+  section { flex:1; display:flex; flex-direction:column; min-height:0; } [hidden] { display:none!important; }
+  nav { display:flex; gap:2px; padding:6px 8px 0; background:var(--view); }
+  nav button { border-bottom:0; background:var(--view); } nav button[aria-selected=true] { background:var(--bar); }
+  #edRoot { color:var(--dim); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #edSide { width:260px; display:flex; flex-direction:column; border-right:1px solid var(--line); padding:6px; gap:6px; }
+  #edFiles { overflow:auto; flex:1; }
+  #edFiles button { display:block; width:100%; text-align:left; border:0; background:none; overflow-wrap:anywhere; }
+  #edFiles button[aria-current=true] { background:var(--sel); }
+  #edText { flex:1; resize:none; border:0; padding:10px; background:var(--view); color:var(--ink); font:13px/1.45 Consolas,monospace; tab-size:4; }
+</style>
+<nav><button id="tabGames" aria-selected="true">Games</button><button id="tabEd" aria-selected="false">Text editor</button></nav>
+<section id="games">
+<header>
+  <button id="new">＋ Add game</button>
+  <button id="tbFolder">📂 Open folder</button>
+  <button id="login" hidden>👤 ModDB account</button>
+  <div style="margin-left:auto;border:1px dashed #7fb2ea;border-radius:4px;padding:5px 14px">⬇ Drop update zip here</div>
+  <input type="text" id="search" placeholder="Search games" aria-label="Search games">
+</header>
+<main>
+  <div id="grid"></div>
+  <aside id="side"></aside>
+</main>
+<footer><span id="status"></span><span><span id="statsText"></span> <button id="statsBtn" hidden style="padding:0 6px"></button> &nbsp; <span id="count"></span> &nbsp; <span id="ver"></span></span></footer>
+</section>
+<section id="editor" hidden>
+<header><button id="edPick">📂 Choose smod folder</button><span id="edRoot">No folder chosen</span><button id="edSave" style="margin-left:auto" disabled>Save</button></header>
+<main>
+  <div id="edSide"><input type="text" id="edFind" placeholder="Filter files" aria-label="Filter files"><div id="edFiles"></div></div>
+  <textarea id="edText" spellcheck="false" wrap="off" disabled aria-label="File contents"></textarea>
+</main>
+<footer><span id="edStatus">Choose a folder, then pick a file.</span><span>Ctrl+S saves</span></footer>
+</section>
+<dialog id="cfgDlg">
+  <h2>Launch settings</h2>
+  <div class="row"><label>Game .exe <input type="text" id="cfgExe" readonly></label><button id="cfgBrowse">Browse</button></div>
+  <label>Launch options <input type="text" id="cfgArgs" placeholder="-game smod"></label>
+  <label>Steam App ID (optional) <input type="text" id="cfgSteam" placeholder="220 for Half-Life 2"></label>
+  <p style="color:var(--dim)">With a Steam App ID, the game starts through Steam and Steam counts the playtime. Without one, the .exe starts directly and this app counts the time instead.</p>
+  <div class="end"><button id="cfgCancel">Cancel</button><button id="cfgSave">Save</button></div>
+</dialog>
+<dialog id="dlg">
+  <h2>Add game</h2>
+  <label>Game name <input type="text" id="name"></label>
+  <div class="row"><label>Mods folder <input type="text" id="folder" readonly></label><button id="browse">Browse</button></div>
+  <label>ModDB page for this game <input type="text" id="url" value="https://www.moddb.com/games"></label>
+  <label><input type="checkbox" id="own" checked> Put each mod in its own folder</label>
+  <div class="end"><button id="cancel">Cancel</button><button id="add">Add game</button></div>
+</dialog>
+<script>
+  const send = (cmd, extra) => window.ipc.postMessage(JSON.stringify({cmd, ...extra}));
+  const $ = id => document.getElementById(id);
+  const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  let games = [], selected = null;
+  const icon = g => {
+    const hue = [...g.name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 7);
+    const e = el('div', {className:'icon'}, [...g.name][0].toUpperCase());
+    e.style.background = `hsl(${hue} 45% 42%)`;
+    return e;
+  };
+  const current = () => games.find(g => g.id === selected);
+  function select(id) {
+    selected = id;
+    for (const t of document.querySelectorAll('.tile')) t.setAttribute('aria-pressed', t.dataset.id === id);
+    side();
+  }
+  function side() {
+    const g = current();
+    $('tbFolder').disabled = !g;
+    $('status').textContent = g ? g.folder : 'Select a game';
+    if (!g) { $('side').replaceChildren(el('p', {}, 'Select a game to see its actions.')); return; }
+    const act = (label, cmd) => el('button', {onclick: () => send(cmd, {id:g.id})}, label);
+    const launch = el('button', {className:'main', onclick: () => (g.exe || g.steam_id) ? send('launch', {id:g.id}) : openCfg(g)}, '▶ Launch game');
+    const hours = s => s < 60 ? 'under a minute' : `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}m`;
+    const time = g.steam_id ? 'Playtime is counted by Steam.' : g.exe ? 'Played: ' + hours(g.played) : '';
+    const remove = el('button', {}, '✖ Remove');
+    remove.onclick = () => {
+      if (remove.textContent === '✖ Remove') remove.textContent = 'Click again to remove';
+      else send('remove', {id:g.id});
+    };
+    $('side').replaceChildren(icon(g), el('h2', {}, g.name), launch, act('⬇ Get mods', 'play'), act('📂 Mods folder', 'folder'), el('button', {onclick: () => openCfg(g)}, '⚙ Launch settings'), remove,
+      el('p', {}, time), el('p', {}, g.own_folder ? 'Each mod gets its own folder.' : 'Mods unzip straight into the folder.'));
+  }
+  function grid() {
+    const q = $('search').value.toLowerCase();
+    const shown = games.filter(g => g.name.toLowerCase().includes(q));
+    if (!shown.some(g => g.id === selected)) selected = shown[0]?.id ?? null;
+    $('grid').replaceChildren(...shown.map(g => {
+      const t = el('button', {className:'tile', title:g.name}, icon(g), el('span', {}, g.name));
+      t.dataset.id = g.id;
+      t.onclick = e => { select(g.id); if (e.detail === 2) send('play', {id:g.id}); };
+      return t;
+    }));
+    if (!shown.length) $('grid').append(games.length ? 'No games match your search.' : 'No games yet. Click “Add game” to start.');
+    $('count').textContent = games.length + (games.length === 1 ? ' game' : ' games');
+    select(selected);
+  }
+  const render = list => { if (list.length > games.length) selected = list.at(-1).id; games = list; grid(); };
+  const picked = f => $('folder').value = f;
+  const added = () => { $('name').value = $('folder').value = ''; $('dlg').close(); $('search').value = ''; };
+  $('search').oninput = grid;
+  $('new').onclick = () => $('dlg').showModal();
+  $('cancel').onclick = () => $('dlg').close();
+  $('tbFolder').onclick = () => send('folder', {id:selected});
+  let cfgId = null;
+  function openCfg(g) {
+    cfgId = g.id; send('cfg_open', {id:g.id});
+    $('cfgExe').value = g.exe || ''; $('cfgArgs').value = g.args || ''; $('cfgSteam').value = g.steam_id || '';
+    $('cfgDlg').showModal();
+  }
+  const pickedExe = f => $('cfgExe').value = f;
+  const cfgSaved = () => $('cfgDlg').close();
+  $('cfgBrowse').onclick = () => send('pick_exe');
+  $('cfgCancel').onclick = () => $('cfgDlg').close();
+  $('cfgSave').onclick = () => send('cfg_save', {id:cfgId, args:$('cfgArgs').value, steam:$('cfgSteam').value.trim()});
+  const statsState = on => { $('statsBtn').hidden = false; $('statsBtn').textContent = on ? 'Stats: on' : 'Stats: off'; if (!on) $('statsText').textContent = ''; };
+  const showStats = (active, downloads) => {
+    const parts = [];
+    if (active !== null) parts.push(`👥 ${active} active this week`);
+    if (downloads !== null) parts.push(`⬇ ${downloads} downloads`);
+    $('statsText').textContent = parts.join(' · ');
+  };
+  $('statsBtn').onclick = () => send('stats_toggle');
+  $('login').onclick = () => send('login');
+  $('browse').onclick = () => send('browse');
+  $('add').onclick = () => send('add', {name:$('name').value, url:$('url').value, own:$('own').checked});
+  send('ready');
+
+  let files = [], file = null, dirty = false;
+  const setDirty = d => {
+    dirty = d; send('ed_dirty', {dirty:d}); $('edSave').disabled = !d;
+    $('edStatus').textContent = file ? file + (d ? ' (unsaved)' : '') : 'Pick a file.';
+  };
+  const tab = ed => {
+    $('games').hidden = ed; $('editor').hidden = !ed;
+    $('tabGames').setAttribute('aria-selected', !ed); $('tabEd').setAttribute('aria-selected', ed);
+    if (ed && !files.length) send('ed_list');
+  };
+  const showFiles = () => {
+    const q = $('edFind').value.toLowerCase();
+    const hits = files.filter(f => f.toLowerCase().includes(q));
+    $('edFiles').replaceChildren(...hits.slice(0, 500).map(f => {
+      const b = el('button', {onclick: () => { if (!dirty || confirm('Discard unsaved changes?')) send('ed_open', {file:f}); }}, f);
+      b.setAttribute('aria-current', f === file);
+      return b;
+    }));
+    if (hits.length > 500) $('edFiles').append(`Showing 500 of ${hits.length}. Type to filter.`);
+    if (!files.length) $('edFiles').append('No text files found in this folder.');
+  };
+  const scanning = () => $('edStatus').textContent = 'Scanning folder…';
+  function listed(root, list, fresh) {
+    files = list; $('edRoot').textContent = root;
+    if (fresh || !files.includes(file)) { file = null; $('edText').value = ''; $('edText').disabled = true; setDirty(false); }
+    showFiles();
+    $('edStatus').textContent = file ? file + (dirty ? ' (unsaved)' : '') : `${list.length} text files`;
+  }
+  function opened(name, body) { file = name; $('edText').disabled = false; $('edText').value = body; $('edText').scrollTop = 0; setDirty(false); showFiles(); }
+  const saved = () => { setDirty(false); $('edStatus').textContent = 'Saved ' + file; };
+  const save = () => { if (dirty) send('ed_save', {file, body:$('edText').value}); };
+  $('tabGames').onclick = () => tab(false);
+  $('tabEd').onclick = () => tab(true);
+  $('edPick').onclick = () => { if (!dirty || confirm('Discard unsaved changes?')) send('ed_pick'); };
+  $('edSave').onclick = save;
+  $('edFind').oninput = showFiles;
+  $('edText').oninput = () => { if (!dirty) setDirty(true); };
+  $('edText').onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '\t'); } };
+  document.onkeydown = e => { if (e.ctrlKey && e.key.toLowerCase() === 's' && !$('editor').hidden) { e.preventDefault(); save(); } };
+</script>
