@@ -1,0 +1,8 @@
+name = "moddb-grabber-stats"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "moddb-grabber-stats"
+database_id = "PASTE-YOUR-D1-DATABASE-ID-HERE"
